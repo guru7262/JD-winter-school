@@ -36,6 +36,7 @@ def run_chat_turn(
                 collected_sources.append(
                     {
                         "filename": ch["filename"],
+                        "file_path": ch.get("file_path"),
                         "page_number": ch.get("page_number"),
                         "label": label,
                     }

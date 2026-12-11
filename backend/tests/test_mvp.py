@@ -94,6 +94,55 @@ class TestMvpBackend(unittest.TestCase):
             self.assertTrue(len(updated_results) >= 1)
             self.assertIn("235", updated_results[0]["text"])
 
+    def test_neighbor_chunk_expansion(self) -> None:
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            doc_path = root / "multi.txt"
+            doc_path.write_text(
+                "\n\n".join(
+                    [
+                        "Alpha intro paragraph with general context about the contract.",
+                        "Beta unique_anchor_token_999 is defined right here in the middle.",
+                        "Gamma concluding paragraph with final settlement details.",
+                    ]
+                ),
+                encoding="utf-8",
+            )
+            # Temporarily index with small chunk size so we get 3 chunks
+            segs = extract_document(doc_path)
+            chunks = chunk_segments(segs, chunk_size=75, overlap=10)
+            self.assertGreaterEqual(len(chunks), 3)
+
+            from backend.app.services.vector_store import vector_store
+
+            with db_session() as conn:
+                cur = conn.execute(
+                    "INSERT INTO documents (filename, file_path, file_type, file_hash, status, indexed_at) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
+                    ("multi.txt", str(doc_path), ".txt", "h1", "indexed", "2026-01-01"),
+                )
+                doc_id = cur.lastrowid
+                vec_items = []
+                for ch in chunks:
+                    cid = f"{doc_id}_{ch['chunk_index']}"
+                    conn.execute(
+                        "INSERT INTO chunks (id, document_id, chunk_index, text, page_number) VALUES (?, ?, ?, ?, ?)",
+                        (cid, doc_id, ch["chunk_index"], ch["text"], None),
+                    )
+                    conn.execute(
+                        "INSERT INTO chunks_fts (chunk_id, filename, text) VALUES (?, ?, ?)",
+                        (cid, "multi.txt", ch["text"]),
+                    )
+                    vec_items.append((cid, ch["text"]))
+                vector_store.upsert_chunks(vec_items)
+
+            results = retrieve_chunks("unique_anchor_token_999", top_k=1)
+            combined = " ".join(r["text"] for r in results)
+            self.assertIn("Alpha intro", combined)
+            self.assertIn("unique_anchor_token_999", combined)
+            self.assertIn("Gamma concluding", combined)
+            self.assertTrue(all("file_path" in r for r in results))
+
     def test_api_keys_masking_and_conversations(self) -> None:
         with TestClient(app) as client:
             health = client.get("/api/health")

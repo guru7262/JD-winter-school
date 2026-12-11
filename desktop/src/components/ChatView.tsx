@@ -83,7 +83,7 @@ export function ChatView({
                   {msg.role === "user" ? (
                     msg.content
                   ) : (
-                    <MessageContent content={msg.content} />
+                    <MessageContent content={msg.content} sources={msg.sources} />
                   )}
                 </div>
                 {msg.role === "assistant" && msg.sources?.length > 0 && (
@@ -91,15 +91,31 @@ export function ChatView({
                     <span className="text-[11px] text-zinc-500 mr-0.5">
                       Sources:
                     </span>
-                    {msg.sources.map((src, idx) => (
-                      <span
-                        key={idx}
-                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-950/40 border border-sky-800/50 text-[11px] text-sky-300"
-                      >
-                        <FileText className="w-3 h-3 text-sky-400/80" />
-                        {src.label}
-                      </span>
-                    ))}
+                    {msg.sources.map((src, idx) => {
+                      const canOpen = Boolean(
+                        src.file_path && window.electronAPI?.openFile
+                      );
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          disabled={!canOpen}
+                          onClick={() =>
+                            src.file_path &&
+                            window.electronAPI?.openFile?.(src.file_path)
+                          }
+                          title={canOpen ? `Open ${src.file_path}` : src.label}
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-950/40 border border-sky-800/50 text-[11px] text-sky-300 ${
+                            canOpen
+                              ? "hover:bg-sky-900/60 hover:border-sky-700 cursor-pointer transition-colors"
+                              : "cursor-default"
+                          }`}
+                        >
+                          <FileText className="w-3 h-3 text-sky-400/80" />
+                          {src.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 )}
               </div>

@@ -1,9 +1,11 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import { FileText } from "lucide-react";
+import type { SourceRef } from "../types";
 
 interface MessageContentProps {
   content: string;
+  sources?: SourceRef[];
 }
 
 /**
@@ -21,7 +23,19 @@ function normalizeMath(text: string): string {
 const CITATION_RE =
   /(\[[^\]]+\.(?:pdf|txt|docx|md)(?:\s*[,—-]\s*Page\s*\d+)?\]|\([^)]+\.(?:pdf|txt|docx|md)(?:\s*[,—-]\s*Page\s*\d+)?\))/gi;
 
-function renderWithCitations(node: React.ReactNode): React.ReactNode {
+function findFilePath(cleanCitation: string, sources?: SourceRef[]): string | undefined {
+  if (!sources?.length) return undefined;
+  const lower = cleanCitation.toLowerCase();
+  const match = sources.find(
+    (s) => s.file_path && lower.includes(s.filename.toLowerCase())
+  );
+  return match?.file_path;
+}
+
+function renderWithCitations(
+  node: React.ReactNode,
+  sources?: SourceRef[]
+): React.ReactNode {
   if (typeof node === "string") {
     const parts = node.split(CITATION_RE);
     if (parts.length === 1) return node;
@@ -29,14 +43,24 @@ function renderWithCitations(node: React.ReactNode): React.ReactNode {
       if (CITATION_RE.test(part)) {
         CITATION_RE.lastIndex = 0;
         const clean = part.slice(1, -1).replace(/\*/g, "").trim();
+        const filePath = findFilePath(clean, sources);
+        const canOpen = Boolean(filePath && window.electronAPI?.openFile);
         return (
-          <span
+          <button
             key={idx}
-            className="inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300 text-[11px] font-medium align-baseline"
+            type="button"
+            disabled={!canOpen}
+            onClick={() => filePath && window.electronAPI?.openFile?.(filePath)}
+            title={canOpen ? `Open ${filePath}` : clean}
+            className={`inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300 text-[11px] font-medium align-baseline ${
+              canOpen
+                ? "hover:bg-sky-900/70 hover:border-sky-700 cursor-pointer transition-colors"
+                : "cursor-default"
+            }`}
           >
             <FileText className="w-2.5 h-2.5 shrink-0 opacity-80" />
             {clean}
-          </span>
+          </button>
         );
       }
       CITATION_RE.lastIndex = 0;
@@ -45,13 +69,15 @@ function renderWithCitations(node: React.ReactNode): React.ReactNode {
   }
   if (Array.isArray(node)) {
     return node.map((child, idx) => (
-      <React.Fragment key={idx}>{renderWithCitations(child)}</React.Fragment>
+      <React.Fragment key={idx}>
+        {renderWithCitations(child, sources)}
+      </React.Fragment>
     ));
   }
   return node;
 }
 
-export function MessageContent({ content }: MessageContentProps) {
+export function MessageContent({ content, sources }: MessageContentProps) {
   const cleaned = normalizeMath(content);
 
   return (
@@ -59,7 +85,9 @@ export function MessageContent({ content }: MessageContentProps) {
       <ReactMarkdown
         components={{
           p: ({ children }) => (
-            <p className="leading-relaxed">{renderWithCitations(children)}</p>
+            <p className="leading-relaxed">
+              {renderWithCitations(children, sources)}
+            </p>
           ),
           ul: ({ children }) => (
             <ul className="list-disc pl-5 space-y-1">{children}</ul>
@@ -68,16 +96,18 @@ export function MessageContent({ content }: MessageContentProps) {
             <ol className="list-decimal pl-5 space-y-1.5">{children}</ol>
           ),
           li: ({ children }) => (
-            <li className="leading-relaxed">{renderWithCitations(children)}</li>
+            <li className="leading-relaxed">
+              {renderWithCitations(children, sources)}
+            </li>
           ),
           strong: ({ children }) => (
             <strong className="font-semibold text-zinc-100">
-              {renderWithCitations(children)}
+              {renderWithCitations(children, sources)}
             </strong>
           ),
           em: ({ children }) => (
             <em className="italic text-zinc-300">
-              {renderWithCitations(children)}
+              {renderWithCitations(children, sources)}
             </em>
           ),
           h1: ({ children }) => (

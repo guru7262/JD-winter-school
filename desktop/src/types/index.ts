@@ -1,5 +1,6 @@
 export interface SourceRef {
   filename: string;
+  file_path?: string;
   page_number?: number | null;
   label: string;
 }
@@ -45,6 +46,7 @@ declare global {
   interface Window {
     electronAPI?: {
       selectFolder: () => Promise<string | null>;
+      openFile?: (filePath: string) => Promise<string>;
     };
   }
 }

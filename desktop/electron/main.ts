@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, shell } from "electron";
 import { spawn, ChildProcess } from "child_process";
 import * as http from "http";
 import * as path from "path";
@@ -88,6 +88,11 @@ ipcMain.handle("dialog:selectFolder", async () => {
     return null;
   }
   return result.filePaths[0];
+});
+
+ipcMain.handle("shell:openPath", async (_event, filePath: string) => {
+  if (!filePath) return "No file path provided";
+  return shell.openPath(filePath);
 });
 
 app.whenReady().then(async () => {

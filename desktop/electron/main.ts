@@ -1,17 +1,41 @@
 import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { spawn, ChildProcess } from "child_process";
+import * as http from "http";
 import * as path from "path";
 
 let mainWindow: BrowserWindow | null = null;
 let backendProcess: ChildProcess | null = null;
 
-function startBackend(): void {
+function isBackendHealthy(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const req = http.get("http://127.0.0.1:8000/api/health", (res) => {
+      resolve(res.statusCode === 200);
+      res.resume();
+    });
+    req.on("error", () => resolve(false));
+    req.setTimeout(800, () => {
+      req.destroy();
+      resolve(false);
+    });
+  });
+}
+
+async function startBackend(): Promise<void> {
+  if (await isBackendHealthy()) {
+    return;
+  }
   const repoRoot = path.resolve(__dirname, "..", "..");
+  const env = { ...process.env };
+  if (app.isPackaged) {
+    env.RAG_DATA_DIR = path.join(app.getPath("userData"), "data");
+  }
+
   backendProcess = spawn(
     "python",
     ["-m", "uvicorn", "backend.app.main:app", "--host", "127.0.0.1", "--port", "8000"],
     {
       cwd: repoRoot,
+      env,
       stdio: "pipe",
       windowsHide: true,
     }
@@ -22,13 +46,20 @@ function startBackend(): void {
   });
 }
 
+function stopBackend(): void {
+  if (backendProcess) {
+    backendProcess.kill();
+    backendProcess = null;
+  }
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1200,
     height: 780,
     minWidth: 900,
     minHeight: 600,
-    backgroundColor: "#0a0a0b",
+    backgroundColor: "#09090b",
     titleBarStyle: "default",
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
@@ -59,8 +90,8 @@ ipcMain.handle("dialog:selectFolder", async () => {
   return result.filePaths[0];
 });
 
-app.whenReady().then(() => {
-  startBackend();
+app.whenReady().then(async () => {
+  await startBackend();
   createWindow();
 
   app.on("activate", () => {
@@ -68,10 +99,11 @@ app.whenReady().then(() => {
   });
 });
 
+app.on("before-quit", () => {
+  stopBackend();
+});
+
 app.on("window-all-closed", () => {
-  if (backendProcess) {
-    backendProcess.kill();
-    backendProcess = null;
-  }
+  stopBackend();
   if (process.platform !== "darwin") app.quit();
 });

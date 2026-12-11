@@ -1,4 +1,5 @@
 import json
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Optional
@@ -12,7 +13,18 @@ from backend.app.database.connection import db_session, init_db
 from backend.app.services.gemini_service import run_chat_turn
 from backend.app.services.indexing_service import index_state, run_index_scan
 
-app = FastAPI(title="RAG Knowledge Assistant API", version="0.1.0")
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    init_db()
+    yield
+
+
+app = FastAPI(
+    title="RAG Knowledge Assistant API",
+    version="0.1.0",
+    lifespan=lifespan,
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -21,11 +33,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
-
-@app.on_event("startup")
-def on_startup() -> None:
-    init_db()
 
 
 def _now_iso() -> str:

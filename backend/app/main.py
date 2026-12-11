@@ -1,4 +1,5 @@
 import json
+import os
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
@@ -72,6 +73,10 @@ class ConversationCreateRequest(BaseModel):
 class ChatRequest(BaseModel):
     conversation_id: Optional[int] = None
     question: str
+
+
+class OpenFileRequest(BaseModel):
+    file_path: str
 
 
 @app.get("/api/health")
@@ -220,16 +225,40 @@ def get_conversation(conversation_id: int):
             "WHERE conversation_id = ? ORDER BY id ASC",
             (conversation_id,),
         ).fetchall()
+        doc_paths = {
+            r["filename"]: r["file_path"]
+            for r in conn.execute("SELECT filename, file_path FROM documents").fetchall()
+        }
 
     messages = []
     for m in msgs:
         d = dict(m)
         try:
-            d["sources"] = json.loads(d.pop("sources_json") or "[]")
+            srcs = json.loads(d.pop("sources_json") or "[]")
+            for s in srcs:
+                if not s.get("file_path") and s.get("filename") in doc_paths:
+                    s["file_path"] = doc_paths[s["filename"]]
+            d["sources"] = srcs
         except Exception:
             d["sources"] = []
         messages.append(d)
     return {**dict(conv), "messages": messages}
+
+
+@app.post("/api/files/open")
+def open_indexed_file(req: OpenFileRequest):
+    target = Path(req.file_path)
+    if not target.exists() or not target.is_file():
+        raise HTTPException(status_code=404, detail="File not found on disk.")
+    with db_session() as conn:
+        row = conn.execute(
+            "SELECT id FROM documents WHERE file_path = ?",
+            (str(target.resolve()),),
+        ).fetchone()
+        if not row:
+            raise HTTPException(status_code=403, detail="File is not in indexed documents.")
+    os.startfile(str(target.resolve()))
+    return {"opened": str(target.resolve())}
 
 
 @app.delete("/api/conversations/{conversation_id}")

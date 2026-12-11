@@ -48,7 +48,13 @@ async function startBackend(): Promise<void> {
 
 function stopBackend(): void {
   if (backendProcess) {
-    backendProcess.kill();
+    if (process.platform === "win32" && backendProcess.pid) {
+      spawn("taskkill", ["/pid", String(backendProcess.pid), "/t", "/f"], {
+        windowsHide: true,
+      });
+    } else {
+      backendProcess.kill();
+    }
     backendProcess = null;
   }
 }

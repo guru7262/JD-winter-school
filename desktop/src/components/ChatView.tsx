@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { ArrowUp, FileText, Loader2, Sparkles } from "lucide-react";
 import type { ChatMessage } from "../types";
 import { MessageContent } from "./MessageContent";
+import { api } from "../services/api";
 
 interface ChatViewProps {
   messages: ChatMessage[];
@@ -92,18 +93,21 @@ export function ChatView({
                       Sources:
                     </span>
                     {msg.sources.map((src, idx) => {
-                      const canOpen = Boolean(
-                        src.file_path && window.electronAPI?.openFile
-                      );
+                      const canOpen = Boolean(src.file_path);
+                      const handleOpen = async () => {
+                        if (!src.file_path) return;
+                        if (window.electronAPI?.openFile) {
+                          const err = await window.electronAPI.openFile(src.file_path);
+                          if (!err) return;
+                        }
+                        await api.openFile(src.file_path).catch(() => {});
+                      };
                       return (
                         <button
                           key={idx}
                           type="button"
                           disabled={!canOpen}
-                          onClick={() =>
-                            src.file_path &&
-                            window.electronAPI?.openFile?.(src.file_path)
-                          }
+                          onClick={() => void handleOpen()}
                           title={canOpen ? `Open ${src.file_path}` : src.label}
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-950/40 border border-sky-800/50 text-[11px] text-sky-300 ${
                             canOpen

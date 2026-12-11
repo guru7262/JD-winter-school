@@ -39,20 +39,6 @@ export function Sidebar({
 
   return (
     <aside className="w-64 shrink-0 border-r border-zinc-800/80 bg-zinc-950 flex flex-col h-screen">
-      {/* Header */}
-      <div className="p-3 border-b border-zinc-800/80 flex items-center justify-between">
-        <span className="text-sm font-semibold tracking-tight text-zinc-100 px-1">
-          Knowledge Base
-        </span>
-        <button
-          onClick={onNewChat}
-          title="New Chat"
-          className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-100 hover:bg-zinc-800/70 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-      </div>
-
       {/* Folder Status Bar */}
       <div className="p-3 border-b border-zinc-800/80 space-y-2">
         <div className="flex items-center gap-1.5">
@@ -93,6 +79,17 @@ export function Sidebar({
             )}
           </div>
         )}
+      </div>
+
+      {/* New Chat Button */}
+      <div className="px-2 pt-2">
+        <button
+          onClick={onNewChat}
+          className="w-full flex items-center gap-2 px-2.5 py-2 rounded-md bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-medium text-zinc-200 transition-colors"
+        >
+          <Plus className="w-3.5 h-3.5 text-zinc-400" />
+          <span>New Chat</span>
+        </button>
       </div>
 
       {/* Conversations */}

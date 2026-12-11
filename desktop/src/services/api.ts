@@ -82,4 +82,10 @@ export const api = {
         body: JSON.stringify({ conversation_id, question }),
       }
     ),
+
+  openFile: (file_path: string) =>
+    request<{ opened: string }>("/api/files/open", {
+      method: "POST",
+      body: JSON.stringify({ file_path }),
+    }),
 };

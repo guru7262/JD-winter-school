@@ -2,6 +2,7 @@ import React from "react";
 import ReactMarkdown from "react-markdown";
 import { FileText } from "lucide-react";
 import type { SourceRef } from "../types";
+import { api } from "../services/api";
 
 interface MessageContentProps {
   content: string;
@@ -32,6 +33,14 @@ function findFilePath(cleanCitation: string, sources?: SourceRef[]): string | un
   return match?.file_path;
 }
 
+async function openSourceFile(filePath: string): Promise<void> {
+  if (window.electronAPI?.openFile) {
+    const err = await window.electronAPI.openFile(filePath);
+    if (!err) return;
+  }
+  await api.openFile(filePath).catch(() => {});
+}
+
 function renderWithCitations(
   node: React.ReactNode,
   sources?: SourceRef[]
@@ -44,13 +53,13 @@ function renderWithCitations(
         CITATION_RE.lastIndex = 0;
         const clean = part.slice(1, -1).replace(/\*/g, "").trim();
         const filePath = findFilePath(clean, sources);
-        const canOpen = Boolean(filePath && window.electronAPI?.openFile);
+        const canOpen = Boolean(filePath);
         return (
           <button
             key={idx}
             type="button"
             disabled={!canOpen}
-            onClick={() => filePath && window.electronAPI?.openFile?.(filePath)}
+            onClick={() => filePath && void openSourceFile(filePath)}
             title={canOpen ? `Open ${filePath}` : clean}
             className={`inline-flex items-center gap-1 mx-0.5 px-1.5 py-0.5 rounded bg-sky-950/60 border border-sky-800/60 text-sky-300 text-[11px] font-medium align-baseline ${
               canOpen
